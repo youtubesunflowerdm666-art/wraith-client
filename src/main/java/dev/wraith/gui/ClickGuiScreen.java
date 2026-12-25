@@ -2,6 +2,7 @@ package dev.wraith.gui;
 
 import dev.wraith.WraithClient;
 import dev.wraith.config.Config;
+import dev.wraith.config.Settings;
 import dev.wraith.module.Module;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
@@ -12,14 +13,16 @@ import net.minecraft.util.math.MathHelper;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Floating category windows in the Wurst style: draggable title bars,
- * collapsible bodies, scrollable module rows, checkbox rows. Position and
- * collapsed state persist per category.
+ * collapsible bodies, scrollable rows, inline settings (checkbox rows and
+ * sliders) under each module. Window layout persists per category.
  */
 public final class ClickGuiScreen extends Screen {
     private static final int ACCENT = 0xFFB388FF;
@@ -30,14 +33,19 @@ public final class ClickGuiScreen extends Screen {
     private static final int ROW_HOVER = 0x33B388FF;
     private static final int TEXT_ON = 0xFFF2EEFF;
     private static final int TEXT_OFF = 0xFF8A83A0;
+    private static final int TEXT_SOFT = 0xFFC9C2E0;
     private static final int BORDER = 0x33B388FF;
     private static final int CHECK_OFF = 0xFF4A4166;
     private static final int CHECK_FILL = 0xFF16131F;
+    private static final int TRACK_BG = 0xFF171326;
+    private static final int TRACK_FILL = 0x66B388FF;
+    private static final int TRACK_FILL_HOVER = 0x88B388FF;
     private static final int SHADOW = 0x55000000;
 
-    private static final int WIN_W = 176;
+    private static final int WIN_W = 184;
     private static final int TITLE_H = 20;
     private static final int ROW_H = 20;
+    private static final int SET_H = 18;
     private static final int BODY_PAD = 2;
     private static final int SCROLLBAR_W = 3;
     private static final String[] CATEGORY_ORDER = {"Combat", "Movement", "Player", "World", "Render"};
@@ -47,6 +55,9 @@ public final class ClickGuiScreen extends Screen {
     private double dragOffsetX;
     private double dragOffsetY;
     private Module binding;
+    private Entry sliderEntry;
+    private int sliderLeft;
+    private int sliderWidth;
 
     public ClickGuiScreen() {
         super(Text.literal("Wraith"));
@@ -57,6 +68,7 @@ public final class ClickGuiScreen extends Screen {
         windows.clear();
         dragging = null;
         binding = null;
+        sliderEntry = null;
 
         Map<String, List<Module>> groups = new LinkedHashMap<>();
         for (String category : CATEGORY_ORDER) {
@@ -75,11 +87,13 @@ public final class ClickGuiScreen extends Screen {
             }
             String category = entry.getKey();
             int defX = 10 + (index % columns) * (WIN_W + 8);
-            int defY = 24 + (index / columns) * 30 + (index % columns) * 6;
+            int defY = 26 + (index / columns) * 30 + (index % columns) * 6;
             int x = config.getInt("ui." + category + ".x", defX);
             int y = config.getInt("ui." + category + ".y", defY);
             boolean collapsed = config.getBool("ui." + category + ".collapsed", false);
-            windows.add(new Win(category, entry.getValue(), clampX(x), clampY(y), collapsed));
+            Win win = new Win(category, entry.getValue(), clampX(x), clampY(y), collapsed);
+            relayout(win);
+            windows.add(win);
             index++;
         }
     }
@@ -92,8 +106,22 @@ public final class ClickGuiScreen extends Screen {
         return MathHelper.clamp(y, 0, Math.max(0, height - TITLE_H));
     }
 
-    private int contentHeight(Win win) {
-        return win.mods.size() * ROW_H + BODY_PAD * 2;
+    /** Rebuilds the row list: each module row followed by its settings when expanded. */
+    private void relayout(Win win) {
+        win.entries.clear();
+        int y = 0;
+        for (Module module : win.mods) {
+            win.entries.add(new Entry(y, module, null));
+            y += ROW_H;
+            if (win.expanded.contains(module.name())) {
+                for (Settings.Setting setting : Settings.of(module.name())) {
+                    win.entries.add(new Entry(y, module, setting));
+                    y += SET_H;
+                }
+                y += 2;
+            }
+        }
+        win.contentH = y + BODY_PAD * 2;
     }
 
     private int bodyHeight(Win win) {
@@ -101,11 +129,11 @@ public final class ClickGuiScreen extends Screen {
             return 0;
         }
         int max = Math.max(ROW_H, height - win.y - TITLE_H - 22);
-        return Math.min(contentHeight(win), max);
+        return Math.min(win.contentH, max);
     }
 
     private int maxScroll(Win win) {
-        return Math.max(0, contentHeight(win) - bodyHeight(win));
+        return Math.max(0, win.contentH - bodyHeight(win));
     }
 
     private int clampedScroll(Win win) {
@@ -113,13 +141,24 @@ public final class ClickGuiScreen extends Screen {
         return win.scroll;
     }
 
+    private boolean hasScrollbar(Win win) {
+        return maxScroll(win) > 0;
+    }
+
+    private int rowRight(Win win) {
+        return win.x + WIN_W - (hasScrollbar(win) ? SCROLLBAR_W + 4 : 6);
+    }
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        context.fill(0, 0, width, height, 0x70000000);
+        context.fill(0, 0, width, height, 0x78000000);
 
-        context.drawTextWithShadow(textRenderer, "WRAITH", 10, 8, ACCENT);
-        context.drawTextWithShadow(textRenderer, "v" + WraithClient.VERSION + " · 1.21.11",
-            10 + textRenderer.getWidth("WRAITH") + 8, 9, TEXT_OFF);
+        int brandW = textRenderer.getWidth("WRAITH") + textRenderer.getWidth(" v" + WraithClient.VERSION) + 20;
+        context.fill(6, 5, 6 + brandW, 21, 0xB0100E1A);
+        context.fill(6, 5, 8, 21, ACCENT);
+        context.drawTextWithShadow(textRenderer, "WRAITH", 12, 9, ACCENT);
+        context.drawTextWithShadow(textRenderer, " v" + WraithClient.VERSION,
+            12 + textRenderer.getWidth("WRAITH"), 9, TEXT_OFF);
 
         for (Win win : windows) {
             renderWindow(context, win, mouseX, mouseY);
@@ -127,7 +166,7 @@ public final class ClickGuiScreen extends Screen {
 
         String hint = binding != null
             ? "PRESS A KEY - ESC to clear"
-            : "LMB toggle | RMB bind | drag title | [-] collapse | scroll | ESC close";
+            : "LMB toggle/drag | RMB bind/reset | > settings | [-] collapse | ESC close";
         int hintW = textRenderer.getWidth(hint);
         context.fill((width - hintW) / 2 - 6, height - 19, (width + hintW) / 2 + 6, height - 4, 0xB0100E1A);
         context.drawTextWithShadow(textRenderer, hint, (width - hintW) / 2, height - 15,
@@ -142,6 +181,7 @@ public final class ClickGuiScreen extends Screen {
 
         context.fill(win.x + 2, win.y + 2, win.x + WIN_W + 2, win.y + totalH + 2, SHADOW);
         context.fill(win.x, win.y, win.x + WIN_W, win.y + TITLE_H, TITLE_BG);
+        context.fill(win.x, win.y, win.x + WIN_W, win.y + 1, 0x22FFFFFF);
         context.fill(win.x, win.y + TITLE_H - 1, win.x + WIN_W, win.y + TITLE_H, ACCENT);
         context.drawTextWithShadow(textRenderer, win.name, win.x + 8, win.y + 6, TEXT_ON);
 
@@ -160,57 +200,122 @@ public final class ClickGuiScreen extends Screen {
         context.fill(win.x, bodyTop + bodyH - 1, win.x + WIN_W, bodyTop + bodyH, BORDER);
 
         int scroll = clampedScroll(win);
-        boolean scrollbar = maxScroll(win) > 0;
-        int rowRight = win.x + WIN_W - (scrollbar ? SCROLLBAR_W + 4 : 6);
+        int right = rowRight(win);
+        Config config = WraithClient.get().config();
 
         context.enableScissor(win.x + 1, bodyTop, win.x + WIN_W - 1, bodyTop + bodyH);
-        for (int i = 0; i < win.mods.size(); i++) {
-            Module module = win.mods.get(i);
-            int rowTop = bodyTop + BODY_PAD + i * ROW_H - scroll;
-            if (rowTop + ROW_H <= bodyTop || rowTop >= bodyTop + bodyH) {
+        for (Entry entry : win.entries) {
+            int rowTop = bodyTop + BODY_PAD + entry.y - scroll;
+            int rowH = entry.setting == null ? ROW_H : SET_H;
+            if (rowTop + rowH <= bodyTop || rowTop >= bodyTop + bodyH) {
                 continue;
             }
-            boolean on = module.enabled();
-            boolean hovered = mouseX >= win.x + 1 && mouseX < rowRight
-                && mouseY >= rowTop && mouseY < rowTop + ROW_H
+            boolean hovered = mouseX >= win.x + 1 && mouseX < right
+                && mouseY >= rowTop && mouseY < rowTop + rowH
                 && mouseY >= bodyTop && mouseY < bodyTop + bodyH;
 
-            if (hovered) {
-                context.fill(win.x + 1, rowTop, rowRight, rowTop + ROW_H, ROW_HOVER);
-            } else if (on) {
-                context.fill(win.x + 1, rowTop, rowRight, rowTop + ROW_H, ROW_ON);
-            }
-
-            int cbX = win.x + 8;
-            int cbY = rowTop + (ROW_H - 11) / 2;
-            int cbBorder = on ? ACCENT : CHECK_OFF;
-            context.fill(cbX, cbY, cbX + 11, cbY + 1, cbBorder);
-            context.fill(cbX, cbY + 10, cbX + 11, cbY + 11, cbBorder);
-            context.fill(cbX, cbY, cbX + 1, cbY + 11, cbBorder);
-            context.fill(cbX + 10, cbY, cbX + 11, cbY + 11, cbBorder);
-            context.fill(cbX + 1, cbY + 1, cbX + 10, cbY + 10, on ? ACCENT : CHECK_FILL);
-
-            context.drawTextWithShadow(textRenderer, module.name(), win.x + 25, rowTop + 6,
-                on ? ACCENT : TEXT_OFF);
-
-            String bind = module == binding ? "[...]" : (module.key() > 0 ? module.keyLabel() : "");
-            if (!bind.isEmpty()) {
-                int bx = rowRight - 4 - textRenderer.getWidth(bind);
-                context.drawTextWithShadow(textRenderer, bind, bx, rowTop + 6,
-                    module == binding ? ACCENT : (on ? TEXT_ON : TEXT_OFF));
+            if (entry.setting == null) {
+                renderModuleRow(context, win, entry, rowTop, right, hovered, config);
+            } else if (entry.setting.toggle()) {
+                renderToggleRow(context, win, entry.setting, rowTop, right, hovered, config);
+            } else {
+                renderSliderRow(context, win, entry.setting, rowTop, right, hovered, config);
             }
         }
         context.disableScissor();
 
-        if (scrollbar) {
+        if (hasScrollbar(win)) {
             int trackX = win.x + WIN_W - SCROLLBAR_W - 2;
             context.fill(trackX, bodyTop + 2, trackX + SCROLLBAR_W, bodyTop + bodyH - 2, 0x33FFFFFF);
             int trackH = bodyH - 4;
             int max = maxScroll(win);
-            int thumbH = Math.max(10, (int) ((long) trackH * bodyH / contentHeight(win)));
+            int thumbH = Math.max(10, (int) ((long) trackH * bodyH / win.contentH));
             int thumbY = bodyTop + 2 + (int) ((long) (trackH - thumbH) * scroll / max);
             context.fill(trackX, thumbY, trackX + SCROLLBAR_W, thumbY + thumbH, ACCENT);
         }
+    }
+
+    private void renderModuleRow(DrawContext context, Win win, Entry entry, int rowTop, int right,
+                                 boolean hovered, Config config) {
+        Module module = entry.module;
+        boolean on = module.enabled();
+        if (hovered) {
+            context.fill(win.x + 1, rowTop, right, rowTop + ROW_H, ROW_HOVER);
+        } else if (on) {
+            context.fill(win.x + 1, rowTop, right, rowTop + ROW_H, ROW_ON);
+        }
+
+        int cbX = win.x + 8;
+        int cbY = rowTop + (ROW_H - 11) / 2;
+        drawCheck(context, cbX, cbY, 11, on);
+
+        context.drawTextWithShadow(textRenderer, module.name(), win.x + 25, rowTop + 6,
+            on ? ACCENT : TEXT_OFF);
+
+        boolean hasSettings = !Settings.of(module.name()).isEmpty();
+        String bind = module == binding ? "[...]" : (module.key() > 0 ? module.keyLabel() : "");
+        if (!bind.isEmpty()) {
+            int bx = right - (hasSettings ? 13 : 0) - 4 - textRenderer.getWidth(bind);
+            context.drawTextWithShadow(textRenderer, bind, bx, rowTop + 6,
+                module == binding ? ACCENT : (on ? TEXT_ON : TEXT_OFF));
+        }
+        if (hasSettings) {
+            boolean open = win.expanded.contains(module.name());
+            String chevron = open ? "v" : ">";
+            context.drawTextWithShadow(textRenderer, chevron, right - 10, rowTop + 6,
+                open || hovered ? ACCENT : TEXT_OFF);
+        }
+    }
+
+    private void renderToggleRow(DrawContext context, Win win, Settings.Setting setting, int rowTop,
+                                 int right, boolean hovered, Config config) {
+        if (hovered) {
+            context.fill(win.x + 14, rowTop, right, rowTop + SET_H, 0x16FFFFFF);
+        }
+        boolean value = setting.readBool(config);
+        context.drawTextWithShadow(textRenderer, setting.label(), win.x + 26, rowTop + 5, TEXT_SOFT);
+        drawCheck(context, right - 15, rowTop + (SET_H - 10) / 2, 10, value);
+    }
+
+    private void renderSliderRow(DrawContext context, Win win, Settings.Setting setting, int rowTop,
+                                 int right, boolean hovered, Config config) {
+        int x1 = win.x + 18;
+        int x2 = right - 2;
+        int y1 = rowTop + 3;
+        int y2 = rowTop + SET_H - 3;
+        double value = setting.read(config);
+        double fraction = setting.fraction(setting.snap(value));
+
+        context.fill(x1, y1, x2, y2, TRACK_BG);
+        int filled = x1 + (int) Math.round((x2 - x1) * fraction);
+        if (filled > x1) {
+            context.fill(x1, y1, filled, y2, hovered ? TRACK_FILL_HOVER : TRACK_FILL);
+            context.fill(filled - 1, y1, filled, y2, ACCENT);
+        }
+        context.drawTextWithShadow(textRenderer, setting.label(), x1 + 5, rowTop + 5, TEXT_SOFT);
+        String text = setting.format(value);
+        context.drawTextWithShadow(textRenderer, text, x2 - 5 - textRenderer.getWidth(text), rowTop + 5, ACCENT);
+    }
+
+    private void drawCheck(DrawContext context, int x, int y, int size, boolean on) {
+        int border = on ? ACCENT : CHECK_OFF;
+        context.fill(x, y, x + size, y + 1, border);
+        context.fill(x, y + size - 1, x + size, y + size, border);
+        context.fill(x, y, x + 1, y + size, border);
+        context.fill(x + size - 1, y, x + size, y + size, border);
+        context.fill(x + 1, y + 1, x + size - 1, y + size - 1, on ? ACCENT : CHECK_FILL);
+    }
+
+    private Entry entryAt(Win win, double my) {
+        int bodyTop = win.y + TITLE_H;
+        int rel = (int) (my - bodyTop - BODY_PAD + clampedScroll(win));
+        for (Entry entry : win.entries) {
+            int rowH = entry.setting == null ? ROW_H : SET_H;
+            if (rel >= entry.y && rel < entry.y + rowH) {
+                return entry;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -244,15 +349,38 @@ public final class ClickGuiScreen extends Screen {
             if (win.collapsed) {
                 return true;
             }
-            int bodyTop = win.y + TITLE_H;
-            int rel = (int) (my - bodyTop - BODY_PAD + clampedScroll(win));
-            int index = rel / ROW_H;
-            if (index >= 0 && index < win.mods.size()) {
-                Module module = win.mods.get(index);
-                if (click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            Entry entry = entryAt(win, my);
+            if (entry == null) {
+                return true;
+            }
+            Config config = WraithClient.get().config();
+            if (entry.setting == null) {
+                Module module = entry.module;
+                boolean hasSettings = !Settings.of(module.name()).isEmpty();
+                if (hasSettings && mx >= rowRight(win) - 12 && click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                    if (!win.expanded.remove(module.name())) {
+                        win.expanded.add(module.name());
+                    }
+                    relayout(win);
+                    win.scroll = MathHelper.clamp(win.scroll, 0, maxScroll(win));
+                } else if (click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
                     module.toggle();
                 } else if (click.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
                     binding = module;
+                }
+            } else {
+                Settings.Setting setting = entry.setting;
+                if (click.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+                    setting.reset(config);
+                } else if (click.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+                    if (setting.toggle()) {
+                        setting.write(config, setting.readBool(config) ? 0.0D : 1.0D);
+                    } else {
+                        sliderEntry = entry;
+                        sliderLeft = win.x + 18;
+                        sliderWidth = Math.max(1, rowRight(win) - 2 - sliderLeft);
+                        applySlider(mx);
+                    }
                 }
             }
             return true;
@@ -260,8 +388,22 @@ public final class ClickGuiScreen extends Screen {
         return super.mouseClicked(click, doubled);
     }
 
+    private void applySlider(double mouseX) {
+        if (sliderEntry == null) {
+            return;
+        }
+        Settings.Setting setting = sliderEntry.setting;
+        double fraction = MathHelper.clamp((mouseX - sliderLeft) / sliderWidth, 0.0D, 1.0D);
+        double value = setting.snap(setting.min() + fraction * (setting.max() - setting.min()));
+        setting.writeQuiet(WraithClient.get().config(), value);
+    }
+
     @Override
     public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        if (sliderEntry != null) {
+            applySlider(click.x());
+            return true;
+        }
         if (dragging != null) {
             dragging.x = clampX((int) Math.round(click.x() - dragOffsetX));
             dragging.y = clampY((int) Math.round(click.y() - dragOffsetY));
@@ -272,6 +414,11 @@ public final class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseReleased(Click click) {
+        if (sliderEntry != null) {
+            WraithClient.get().config().save();
+            sliderEntry = null;
+            return true;
+        }
         if (dragging != null) {
             Config config = WraithClient.get().config();
             config.set("ui." + dragging.name + ".x", dragging.x);
@@ -320,13 +467,19 @@ public final class ClickGuiScreen extends Screen {
         return false;
     }
 
+    private record Entry(int y, Module module, Settings.Setting setting) {
+    }
+
     private static final class Win {
         private final String name;
         private final List<Module> mods;
+        private final Set<String> expanded = new HashSet<>();
+        private final List<Entry> entries = new ArrayList<>();
         private int x;
         private int y;
         private boolean collapsed;
         private int scroll;
+        private int contentH = ROW_H + BODY_PAD * 2;
 
         private Win(String name, List<Module> mods, int x, int y, boolean collapsed) {
             this.name = name;

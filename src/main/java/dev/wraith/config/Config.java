@@ -73,4 +73,9 @@ public final class Config {
         values.put(key, value);
         save();
     }
+
+    /** Updates the in-memory value only; call save() once the edit settles. */
+    public synchronized void setQuiet(String key, Object value) {
+        values.put(key, value);
+    }
 }
