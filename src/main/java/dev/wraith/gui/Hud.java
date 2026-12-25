@@ -12,7 +12,11 @@ import java.util.List;
 /** Active module list in the top-right corner of the HUD. */
 public final class Hud {
     private static final int ACCENT = 0xFFB388FF;
+    private static final int ACCENT_DIM = 0xFF5C4A87;
     private static final int TEXT = 0xFFE6E1F5;
+    private static final int BG = 0xB0100E1A;
+    private static final int ROW_H = 12;
+    private static final int HEADER_H = 13;
 
     private Hud() {
     }
@@ -35,15 +39,25 @@ public final class Hud {
         active.sort((a, b) -> Integer.compare(
             client.textRenderer.getWidth(b.name()), client.textRenderer.getWidth(a.name())));
 
-        int width = client.getWindow().getScaledWidth();
-        int y = 4;
+        int maxW = client.textRenderer.getWidth("WRAITH");
         for (Module module : active) {
-            String label = module.name();
-            int w = client.textRenderer.getWidth(label) + 10;
-            context.fill(width - w - 2, y, width - 2, y + 12, 0x90000000);
-            context.fill(width - w - 2, y, width - w, y + 12, ACCENT);
-            context.drawTextWithShadow(client.textRenderer, label, width - w + 4, y + 2, TEXT);
-            y += 13;
+            maxW = Math.max(maxW, client.textRenderer.getWidth(module.name()));
+        }
+        int panelW = maxW + 18;
+        int panelH = HEADER_H + active.size() * ROW_H + 3;
+        int right = client.getWindow().getScaledWidth() - 3;
+        int left = right - panelW;
+        int top = 4;
+
+        context.fill(left, top, right, top + panelH, BG);
+        context.fill(left, top, left + 2, top + panelH, ACCENT);
+        context.fill(left, top, right, top + 1, ACCENT_DIM);
+        context.drawTextWithShadow(client.textRenderer, "WRAITH", left + 8, top + 3, ACCENT);
+
+        int y = top + HEADER_H;
+        for (Module module : active) {
+            context.drawTextWithShadow(client.textRenderer, module.name(), left + 8, y + 1, TEXT);
+            y += ROW_H;
         }
     }
 }

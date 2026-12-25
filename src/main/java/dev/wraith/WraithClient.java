@@ -19,7 +19,7 @@ import org.slf4j.LoggerFactory;
 
 public final class WraithClient implements ClientModInitializer {
     public static final String MOD_ID = "wraith";
-    public static final String VERSION = "1.2.0";
+    public static final String VERSION = "1.3.0";
     public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
 
     private static WraithClient instance;

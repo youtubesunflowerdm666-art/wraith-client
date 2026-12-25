@@ -6,22 +6,19 @@
 - Minecraft **1.21.11**
 - Fabric Loader **0.20.1** ขึ้นไป
 - Fabric API **0.141.6+1.21.11**
-- วาง `wraith-1.2.0.jar` ไว้ในโฟลเดอร์ `mods/`
+- วาง `wraith-1.3.0.jar` ไว้ในโฟลเดอร์ `mods/`
 
 ## วิธี build
 build ผ่าน GitHub Actions เท่านั้น (`.github/workflows/build.yml`):
 - push ขึ้น `main` → build + artifact `wraith-jar`
-- `Actions → build → Run workflow` → build + GitHub Release `v1.2.0-buildN` พร้อมไฟล์ `wraith-1.2.0.jar`
+- `Actions → build → Run workflow` → build + GitHub Release `v1.3.0-buildN` พร้อมไฟล์ `wraith-1.3.0.jar`
 
-## ปุ่มลัด
-| ปุ่ม | ฟังก์ชัน |
-|---|---|
-| `Right Shift` | เปิด/ปิด panel ของ Wraith |
-| LMB ใน panel | เปิด/ปิดโมดูล |
-| RMB ใน panel | ตั้งปุ่ม toggle ให้โมดูล (ESC = ล้าง) |
-| ESC | ปิด panel |
-
-HUD มุมขวาบนจะโชว์รายการโมดูลที่เปิดอยู่ รายการโมดูล + ปุ่ม + ค่า config เก็บใน `.minecraft/config/wraith.json`
+## UI (v1.3.0 — Wurst-style)
+- เปิด/ปิด panel ด้วย `Right Shift` (เปลี่ยนปุ่มได้ที่ Options → Controls → Key Binds → หมวด Wraith)
+- โมดูลแยกเป็น**หน้าต่างลอยตามหมวด** (Combat / Movement / Player / World / Render) — ลากที่แถบชื่อเพื่อย้าย, คลิก `[-]` / `[+]` เพื่อย่อ/ขยาย, เลื่อนล้อเมาส์ในรายการเพื่อ scroll
+- **LMB** ในการ์ดโมดูล = เปิด/ปิด (ช่อง checkbox + พื้นสีม่วง = เปิด), **RMB** = ตั้งปุ่ม toggle (กด ESC = ล้าง)
+- แต่ละแถวโชว์ปุ่มที่ผูกไว้ (ถ้ามี) — ตำแหน่งหน้าต่าง/สถานะย่อขยาย/pุ่ม/ค่า config เก็บใน `.minecraft/config/wraith.json` (`ui.<Category>.x`, `.y`, `.collapsed`, `key.<Module>`)
+- HUD มุมขวาบนโชว์รายการโมดูลที่เปิดอยู่ พร้อมหัวข้อ `WRAITH`
 
 ## โมดูล
 
