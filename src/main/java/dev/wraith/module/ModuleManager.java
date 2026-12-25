@@ -2,6 +2,7 @@ package dev.wraith.module;
 
 import dev.wraith.WraithClient;
 import dev.wraith.module.combat.ArmorBreaker;
+import dev.wraith.module.combat.BowAimbot;
 import dev.wraith.module.combat.KillAura;
 import dev.wraith.module.combat.Reach;
 import dev.wraith.module.combat.TriggerBot;
@@ -35,6 +36,7 @@ public final class ModuleManager {
         register(new Velocity());
         register(new Reach());
         register(new ArmorBreaker());
+        register(new BowAimbot());
 
         register(new Fly());
         register(new Speed());

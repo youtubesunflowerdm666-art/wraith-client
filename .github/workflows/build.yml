@@ -32,7 +32,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wraith-jar
-          path: build/libs/wraith-1.1.0.jar
+          path: build/libs/wraith-1.2.0.jar
           if-no-files-found: error
 
       - name: Create release
@@ -40,5 +40,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.1.0-build${{ github.run_number }}"
-          gh release create "$TAG" build/libs/wraith-1.1.0.jar --title "Wraith 1.1.0 (build ${{ github.run_number }})" --notes "Fabric client mod for Minecraft 1.21.11. Drop wraith-1.1.0.jar in mods/ with Fabric API 0.141.6+1.21.11." --target "${{ github.sha }}"
+          TAG="v1.2.0-build${{ github.run_number }}"
+          gh release create "$TAG" build/libs/wraith-1.2.0.jar --title "Wraith 1.2.0 (build ${{ github.run_number }})" --notes "Fabric client mod for Minecraft 1.21.11. Drop wraith-1.2.0.jar in mods/ with Fabric API 0.141.6+1.21.11. New in 1.2.0: BowAimbot (full-draw crit aim with drop compensation)." --target "${{ github.sha }}"

@@ -6,12 +6,12 @@
 - Minecraft **1.21.11**
 - Fabric Loader **0.20.1** ขึ้นไป
 - Fabric API **0.141.6+1.21.11**
-- วาง `wraith-1.1.0.jar` ไว้ในโฟลเดอร์ `mods/`
+- วาง `wraith-1.2.0.jar` ไว้ในโฟลเดอร์ `mods/`
 
 ## วิธี build
 build ผ่าน GitHub Actions เท่านั้น (`.github/workflows/build.yml`):
 - push ขึ้น `main` → build + artifact `wraith-jar`
-- `Actions → build → Run workflow` → build + GitHub Release `v1.1.0-buildN` พร้อมไฟล์ `wraith-1.1.0.jar`
+- `Actions → build → Run workflow` → build + GitHub Release `v1.2.0-buildN` พร้อมไฟล์ `wraith-1.2.0.jar`
 
 ## ปุ่มลัด
 | ปุ่ม | ฟังก์ชัน |
@@ -31,6 +31,7 @@ HUD มุมขวาบนจะโชว์รายการโมดูล�
 - `Velocity` — ลด/ลบ knockback จาก packet (`velocity.horizontal` / `velocity.vertical` = 0)
 - `Reach` — เพิ่ม entity interaction range (`reach.blocks` ค่าเริ่มต้น 3.6, เพดาน 4.5)
 - `ArmorBreaker` — ยิง attack packet ใส่เป้าใกล้สุด `breaker.packetsPerTick` ครั้ง/tick (ค่าเริ่มต้น 8, เพดาน 30) ในระยะ 3 บล็อก → ทุก packet เป็น damage event แยก → armor ทุกชิ้นเสีย durability อย่างน้อย 1 ต่อ packet (ก่อนทอย Unbreaking)
+- `BowAimbot` — เล็งธนูแบบ silent ไปที่เป้าใกล้สุด (ค่าเริ่มต้น 48 บล็อก), ชดเชยแรงโน้มถ่วง (simulate ความเร็ว 3.0, drag 0.99, gravity 0.05/tick + ความเร็วตัวผู้ยิง), ดึงธนูอัตโนมัติ (`bow.autoUse`) และปล่อยตอน full draw + `bow.releaseMargin` tick (ค่าเริ่มต้น 3, เพดาน 40) → ลูกธนูเป็น crit เต็ม draw ทุกนัด (ค่า config: `bow.range`, `bow.playersOnly`, `bow.lineOfSight`, `bow.ballistic`, `bow.autoUse`, `bow.releaseMargin`)
 
 **Movement**
 - `Fly` — บินด้วย velocity: กด Space ขึ้น, กด Shift ลง, ปล่อยลอยตัว, WASD เคลื่อนที่ด้วย `fly.speed` 0.28 (เพดาน 0.5)
@@ -57,6 +58,7 @@ HUD มุมขวาบนจะโชว์รายการโมดูล�
 2. **เซิร์ฟเวอร์ไม่ลิมิต attack packet** — `ServerPlayNetworkHandler#onPlayerInteractEntity` เช็คแค่ระยะ 3.0 บล็อกจาก bounding box (`canInteractWithEntityIn(player, box, 3.0)`) แล้วส่งเข้า `player.attack(entity)` ตรง ๆ ไม่มี per-tick cap และไม่ปฏิเสธตอน cooldown ยังไม่เต็ม (cooldown แค่คูณดาเมจ 0.2x) → ยิง `PlayerInteractEntityC2SPacket.attack` หลายครั้ง/tick ได้ = armor แตกเร็วสุดในวานิลลา (8-30 packet/tick × 20 TPS = 160-600 durability loss/วินาที ต่อชิ้น ก่อนหัก Unbreaking)
 3. **ไม่มีการเช็ค line-of-sight ฝั่งเซิร์ฟเวอร์** — `canInteractWithEntityIn` เช็คแค่ระยะ → ตั้ง `aura.lineOfSight` เป็น `false` เพื่อตีทะลุกำแพง
 4. **ตีเดียว armor แตกจริง ๆ** ต้องมี damage ก้อนใหญ่จากฝั่งปลั๊กอิน (เช่น AstralUp Black Flash `damage(charge×2)` ที่ยิงจาก `PlayerItemBreakEvent`) — durability ที่หักคือ `charge×2 / 4` ต่อชิ้น ต้องมี charge ≥ ~2400 ถึงจะล้าง full netherite ในหนึ่งครั้ง
+5. **ดาเมจธนูวานิลลา (bytecode 1.21.11)** — `BowItem.onStoppedUsing`: speed = pullProgress × 3.0, divergence 1.0, crit flag = `pullProgress == 1.0F` (คือต้องดึง ≥ 20 tick); `PersistentProjectileEntity.onEntityHit`: `i = ceil(velocity.length() × 2.0)` แล้ว `EnchantmentHelper.getDamage` (Power V = +1.0 + 0.5×4 = +3.0) แล้วถ้า crit บวก `random.nextInt(i/2 + 2)` → ยิงเต็ม draw ด้วย Power V = 6 + 3 = 9, crit สูงสุด +5 = **14 ดาเมจดิบ** ต่อนัด; ลูกธนู Harming II = 12 ดาเมจ (ทะลุ armor) แต่ไม่บวกกับดาเมจธนู (i-frames) → วานิลลาไม่มีทางยิงธนูดอกเดียว 20→0 ได้ (เพดาน ~14) และเซิร์ฟเวอร์คำนวณดาเมจธนูเอง client แก้ไม่ได้ → ที่ทำได้สุดคือให้ทุกนัดเป็น full-draw crit + เข้าเป้าเสมอ (BowAimbot) และใช้ธนู Harming II กับเป้า armor หนา
 
 ## ไฟล์
 - `src/main/java/dev/wraith/` — entrypoint, config, rotation manager, GUI, modules
