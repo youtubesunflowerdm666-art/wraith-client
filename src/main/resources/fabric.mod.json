@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "wraith",
+  "version": "${version}",
+  "name": "Wraith",
+  "description": "Client-side cheat suite for Minecraft 1.21.11: kill aura, silent aim, movement assists, auto totem, scaffold and more.",
+  "authors": ["wraith"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.wraith.WraithClient"]
+  },
+  "mixins": ["wraith.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
